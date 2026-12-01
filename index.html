@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SOC Log Analyzer</title>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#030504;--ln:#16301f;--g:#00ff9c;--g2:#00a86b;--tx:#e6fff3;--mu:#7fa493;--r:#ff3b5c;--a:#ffb020}
+*{box-sizing:border-box;margin:0}
+body{font-family:'Be Vietnam Pro',sans-serif;color:var(--tx);background:radial-gradient(800px 500px at 10% -10%,rgba(0,255,156,.1),transparent 60%),linear-gradient(rgba(0,255,156,.035) 1px,transparent 1px) 0 0/42px 42px,linear-gradient(90deg,rgba(0,255,156,.035) 1px,transparent 1px) 0 0/42px 42px,var(--bg);min-height:100vh;padding:clamp(16px,4vw,40px);line-height:1.6}
+.w{max-width:980px;margin:auto}
+h1{font:700 clamp(2rem,6vw,3rem)/1.05 'Space Grotesk',sans-serif;letter-spacing:-.02em}h1 span{color:var(--g);text-shadow:0 0 24px rgba(0,255,156,.5)}
+h2{font:700 1.05rem 'Space Grotesk',sans-serif;color:var(--g);margin:26px 0 10px}
+.sub{color:var(--mu);margin:8px 0 22px;max-width:62ch}
+.box{border:1px solid var(--ln);border-radius:16px;padding:20px;background:rgba(3,5,4,.88)}
+textarea{width:100%;min-height:150px;resize:vertical;font:400 .8rem/1.5 'JetBrains Mono',monospace;color:var(--tx);background:#010302;border:1px solid var(--ln);border-radius:10px;padding:12px}
+.r{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.b{font:600 .9rem 'Be Vietnam Pro',sans-serif;padding:9px 20px;border-radius:99px;border:1px solid var(--g);background:transparent;color:var(--g);cursor:pointer;transition:.2s}.b:hover{background:var(--g);color:var(--bg)}
+.b.p{background:linear-gradient(90deg,var(--g),var(--g2));color:#00170d;border-color:transparent;box-shadow:0 0 20px rgba(0,255,156,.3)}
+input[type=range]{accent-color:var(--g)}.mu{color:var(--mu);font-size:.85rem}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+.kpi div{border:1px solid var(--ln);border-radius:14px;padding:16px;background:rgba(3,5,4,.88)}.kpi b{display:block;font:700 2.2rem/1 'Space Grotesk',sans-serif;color:var(--g)}.kpi .d b{color:var(--r)}.kpi span{color:var(--mu);font-size:.85rem}
+.alert{border:1px solid var(--r);background:rgba(255,59,92,.1);border-radius:12px;padding:14px 18px;margin-top:14px}
+.row{display:grid;grid-template-columns:150px 1fr 70px;gap:12px;align-items:center;padding:9px 0;border-top:1px solid var(--ln);font:.85rem 'JetBrains Mono',monospace}
+.bar{height:10px;border-radius:5px;background:var(--ln);overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--g2),var(--g));border-radius:5px;transition:width .6s}.bar.d i{background:linear-gradient(90deg,#a3001f,var(--r))}
+.tags span{display:inline-block;font-size:.72rem;padding:1px 9px;border:1px solid var(--ln);border-radius:99px;color:var(--mu);margin:2px 4px 0 0}
+.hist{display:flex;align-items:flex-end;gap:3px;height:120px}.hist i{flex:1;background:linear-gradient(0deg,var(--g2),var(--g));border-radius:3px 3px 0 0;min-height:2px;transition:height .6s}
+.ax{display:flex;justify-content:space-between;color:var(--mu);font-size:.72rem;margin-top:4px}
+.note{margin-top:26px;padding-top:14px;border-top:1px solid var(--ln);color:var(--mu);font-size:.8rem}
+:focus-visible{outline:2px solid var(--g);outline-offset:3px}[hidden]{display:none!important}
+@media(max-width:640px){.row{grid-template-columns:1fr 60px}.row .bar{grid-column:1/-1;order:3}}
+</style></head><body><div class="w">
+<h1>SOC <span>Log Analyzer</span></h1>
+<p class="sub">Dán log SSH (auth.log) để phát hiện địa chỉ IP dò mật khẩu và các lần đăng nhập thành công đáng ngờ. Mọi xử lý diễn ra trong trình duyệt, log không bị gửi đi.</p>
+<div class="box"><label for="log" class="mu">Nội dung log</label>
+<textarea id="log" spellcheck="false" placeholder="Nov 24 10:01:02 srv01 sshd[1234]: Failed password for root from 203.0.113.50 port 40001 ssh2"></textarea>
+<div class="r"><button class="b" id="sample">Dùng log mẫu</button><label class="b" for="file" style="cursor:pointer">Mở file log</label><input id="file" type="file" accept=".log,.txt" hidden>
+<label for="th" class="mu">Ngưỡng gắn cờ: <b id="thv" style="color:var(--g)">5</b> lần thất bại</label><input type="range" id="th" min="2" max="20" value="5">
+<button class="b p" id="go">Phân tích</button></div></div>
+<div id="res" hidden>
+<div class="kpi" style="margin-top:20px"><div><b id="k1">0</b><span>Lần đăng nhập thất bại</span></div><div><b id="k2">0</b><span>IP bị gắn cờ</span></div><div class="d"><b id="k3">0</b><span>Đăng nhập đáng ngờ</span></div></div>
+<div id="alerts"></div>
+<h2>IP bị gắn cờ</h2><div id="ips"></div>
+<h2>Tài khoản bị nhắm nhiều nhất</h2><div id="users"></div>
+<h2>Thất bại theo giờ</h2><div class="hist" id="hist" role="img" aria-label="Biểu đồ số lần thất bại theo giờ"></div><div class="ax"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>23h</span></div>
+<div class="r"><button class="b" id="exp">Tải báo cáo JSON</button></div></div>
+<p class="note">SOC Log Analyzer, © 2026 Đinh Xuân Phương. Log mẫu hoàn toàn giả lập, dùng dải IP dành cho tài liệu (RFC 5737).</p></div>
+<script id="core">
+const IPR='(\\d{1,3}(?:\\.\\d{1,3}){3})',FAIL=new RegExp('Failed password for (?:invalid user )?(\\S+) from '+IPR+' port \\d+'),OK=new RegExp('Accepted (?:password|publickey) for (\\S+) from '+IPR+' port \\d+'),TS=/^\w{3}\s+\d+\s(\d{2}):/;
+function analyze(text,th){const fails={},users={},hours=Array(24).fill(0),ut={},sus=[];let total=0;
+for(const ln of text.split(/\r?\n/)){let m=FAIL.exec(ln);if(m){const ip=m[2];fails[ip]=(fails[ip]||0)+1;(users[ip]=users[ip]||new Set()).add(m[1]);ut[m[1]]=(ut[m[1]]||0)+1;total++;const t=TS.exec(ln);if(t)hours[+t[1]]++;continue}
+m=OK.exec(ln);if(m&&(fails[m[2]]||0)>=th)sus.push({ip:m[2],user:m[1],prior:fails[m[2]]})}
+const flagged=Object.entries(fails).filter(e=>e[1]>=th).sort((a,b)=>b[1]-a[1]).map(([ip,n])=>({ip,failures:n,users:[...users[ip]]}));
+return{threshold:th,total,flagged,suspicious:sus,topUsers:Object.entries(ut).sort((a,b)=>b[1]-a[1]).slice(0,6),hours}}
+function sampleLog(){let s=7;const rnd=n=>(s=(s*1103515245+12345)%2147483648)%n,L=[];const ln=(h,m,sec,msg)=>L.push(`Nov 24 ${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')} srv01 sshd[${1000+rnd(8999)}]: ${msg}`);
+for(let i=0;i<3;i++)ln(8,i*7,10,'Accepted publickey for phuong from 192.0.2.10 port 51022 ssh2');
+ln(9,12,3,'Failed password for phuong from 192.0.2.10 port 51030 ssh2');ln(9,12,9,'Accepted password for phuong from 192.0.2.10 port 51031 ssh2');
+const U=['root','admin','test','oracle','ubuntu','git','user','pi'];
+for(let i=0;i<42;i++){const u=U[rnd(8)];ln(10,Math.floor(i/4),(i*13)%60,`Failed password for ${u=='root'||u=='ubuntu'?'':'invalid user '}${u} from 203.0.113.50 port ${40000+i} ssh2`)}
+ln(10,12,40,'Accepted password for admin from 203.0.113.50 port 40100 ssh2');
+for(let i=0;i<7;i++)ln(11,i,20,`Failed password for invalid user ${U[rnd(8)]} from 198.51.100.23 port ${42000+i} ssh2`);
+ln(11,30,1,'Failed password for root from 192.0.2.77 port 43000 ssh2');return L.join('\n')}
+</script>
+<script>
+const $=id=>document.getElementById(id);let last=null;
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+function bars(box,items,max,danger){box.replaceChildren();items.forEach(([k,n,tags])=>{const r=el('div','row');const a=el('span','',k);const b=el('div','bar'+(danger?' d':''));const i=el('i');i.style.width='0';b.append(i);r.append(a,b,el('span','',n+' lần'));box.append(r);
+if(tags){const t=el('div','tags');tags.slice(0,6).forEach(x=>t.append(el('span','',x)));r.after(t)}requestAnimationFrame(()=>i.style.width=Math.max(4,n/max*100)+'%')})}
+function run(){const text=$('log').value;if(!text.trim()){$('log').focus();return}const r=analyze(text,+$('th').value);last=r;$('res').hidden=false;
+$('k1').textContent=r.total;$('k2').textContent=r.flagged.length;$('k3').textContent=r.suspicious.length;
+$('alerts').replaceChildren(...r.suspicious.map(s=>{const a=el('div','alert');a.append(el('b','','CẢNH BÁO: '),document.createTextNode(`${s.ip} đăng nhập thành công bằng tài khoản "${s.user}" sau ${s.prior} lần thất bại. Cần kiểm tra và khóa tài khoản ngay.`));return a}));
+const mx=Math.max(1,...r.flagged.map(f=>f.failures));bars($('ips'),r.flagged.map(f=>[f.ip,f.failures,f.users]),mx,true);
+if(!r.flagged.length)$('ips').append(el('p','mu','Không có IP nào vượt ngưỡng.'));
+bars($('users'),r.topUsers.map(([u,n])=>[u,n]),Math.max(1,...r.topUsers.map(x=>x[1])));
+const hm=Math.max(1,...r.hours);$('hist').replaceChildren(...r.hours.map((n,h)=>{const i=el('i');i.title=`${h}h: ${n} lần`;i.style.height='2px';requestAnimationFrame(()=>i.style.height=Math.max(2,n/hm*100)+'%');return i}));
+$('res').scrollIntoView({behavior:'smooth',block:'start'})}
+$('go').onclick=run;$('th').oninput=()=>$('thv').textContent=$('th').value;
+$('sample').onclick=()=>{$('log').value=sampleLog();run()};
+$('file').onchange=e=>{const f=e.target.files[0];if(f)f.text().then(t=>{$('log').value=t;run()})};
+$('exp').onclick=()=>{if(!last)return;const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({...last,topUsers:undefined},null,2)],{type:'application/json'}));a.download='bao-cao-log.json';a.click()};
+</script></body></html>
